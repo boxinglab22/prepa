@@ -68,6 +68,11 @@ details.wk[open] summary::before{content:"▾ "}
 .rtile.done{border-color:var(--green)}
 .rtile.done .rd{color:var(--green);font-weight:800}
 .rtile.off{opacity:.45}
+.mt-pre{display:flex;flex-wrap:wrap;gap:8px}
+.mt-row{display:flex;gap:10px;margin-top:12px;align-items:flex-end}
+.mt-row label{flex:1;font-size:12px;color:var(--mut);display:flex;flex-direction:column;gap:4px;font-weight:700}
+.mt-row input{width:100%;box-sizing:border-box;background:#0f0f11;border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:18px;font-weight:800;color:var(--txt)}
+.mt-tip{font-size:13px;color:var(--mut);margin-top:10px;line-height:1.4}
 .weight{display:flex;gap:8px;align-items:center}
 .weight input{width:110px;background:#0f0f11;border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:18px;font-weight:800}
 .wmeta{font-size:13.5px;color:var(--mut);margin-top:8px;line-height:1.45}
@@ -193,7 +198,7 @@ textarea.imp{width:100%;min-height:90px;background:#0f0f11;border:1px solid var(
 </div>
 
 <div id="player" hidden>
-  <div class="p-top"><div class="p-bar"><i id="p-prog"></i></div><div class="p-chip" id="p-chip"></div><button class="x" id="p-close" aria-label="Quitter">✕</button></div>
+  <div class="p-top"><div class="p-bar"><i id="p-prog"></i></div><div class="p-chip" id="p-chip"></div><button class="x" id="p-snd" aria-label="Tester le son">🔊</button><button class="x" id="p-close" aria-label="Quitter">✕</button></div>
   <div class="p-fig" id="p-fig"></div>
   <div class="p-info">
     <div class="p-kind" id="p-kind"></div>
@@ -640,6 +645,15 @@ function renderToday(){
    <button class="rtile${rdone('coude')?' done':''}" data-rout="coude"><div class="thumb" data-a="triceps_iso"></div><div class="rn">Coude</div><div class="rd">${rdone('coude')?'✓ fait':"5' · tous les jours"}</div></button>
    <button class="rtile${rdone('genou')?' done':''}${gen?'':' off'}" data-rout="genou"><div class="thumb" data-a="pont"></div><div class="rn">Genou</div><div class="rd">${rdone('genou')?'✓ fait':(gen?"8' · ce soir":'lun · mer · ven')}</div></button>
    <button class="rtile${rdone('souplesse')?' done':''}" data-rout="souplesse"><div class="thumb" data-a="pigeon"></div><div class="rn">Souplesse</div><div class="rd">${rdone('souplesse')?'✓ fait':"~23' · ce soir"}</div></button></div>`;
+  // Minuteur libre
+  const mt=ST.mt||{w:'3:00',r:'1:00',n:5};
+  h+=`<div class="sec-t">Minuteur qui bipe</div><div class="card"><div class="mt-pre">
+   <button class="chip" data-mt="180,60,5">3' · 1' repos · ×5</button><button class="chip" data-mt="120,60,3">2' · 1' · ×3</button>
+   <button class="chip" data-mt="30,30,10">30" · 30" · ×10</button><button class="chip" data-mt="20,10,8">20" · 10" · ×8</button>
+   <button class="chip" data-mt="0,60,1">Repos 1'</button><button class="chip" data-mt="0,90,1">Repos 1'30</button><button class="chip" data-mt="0,120,1">Repos 2'</button></div>
+   <div class="mt-row"><label>Travail<input id="mt-w" inputmode="decimal" value="${mt.w}" aria-label="Travail, en minutes:secondes"></label><label>Repos<input id="mt-r" inputmode="decimal" value="${mt.r}" aria-label="Repos, en minutes:secondes"></label><label>Tours<input id="mt-n" inputmode="numeric" value="${mt.n}" aria-label="Nombre de tours"></label></div>
+   <div class="mt-row"><button class="btn small" id="mt-go">▶ Lancer</button><button class="chip" id="mt-test">🔊 Tester le son</button></div>
+   <div class="mt-tip">Écris 3:00 pour 3 minutes, 45 pour 45 secondes. Bips : 3-2-1 avant chaque changement, long bip pour repartir, deux bips graves pour le repos. Le son passe par le volume des médias.</div></div>`;
   // Poids
   const wv=ST.weights[CUR];const pes=[0,2,4].includes(d);
   h+=`<div class="sec-t">Poids du matin</div><div class="card"><div class="weight"><input id="w-in" type="number" inputmode="decimal" step="0.1" min="60" max="110" placeholder="kg" value="${wv??''}" aria-label="Poids en kg"><button class="btn small" id="w-save">Enregistrer</button></div><div class="wmeta">${pes?'Jour de pesée : au réveil, après les toilettes, avant de manger.':'Pesée facultative aujourd\'hui (lundi, mercredi, vendredi).'}<br>${weightMeta(CUR)}</div></div>`;
@@ -650,6 +664,11 @@ function renderToday(){
   if($('d-today'))$('d-today').onclick=()=>{CUR=clampDate(today());renderToday();};
   v.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>openSess(CUR,+b.dataset.open));
   v.querySelectorAll('[data-rout]').forEach(b=>b.onclick=()=>startRoutine(b.dataset.rout,CUR));
+  v.querySelectorAll('[data-mt]').forEach(b=>b.onclick=()=>{const [w,r,n]=b.dataset.mt.split(',').map(Number);freeTimer(w,r,n);});
+  $('mt-test').onclick=()=>{snd('go');toast('Pas de son ? Monte le volume des médias');};
+  $('mt-go').onclick=()=>{const w=parseDur($('mt-w').value),r=parseDur($('mt-r').value),n=parseInt($('mt-n').value,10);
+    if(!(w>=0)||!(r>=0)||!(w>0||r>0)){toast('Écris par exemple 3:00 ou 45');return;}
+    ST.mt={w:$('mt-w').value.trim(),r:$('mt-r').value.trim(),n:n>0?n:1};save();freeTimer(w,r,n>0?n:1);};
   $('w-save').onclick=()=>{const x=parseFloat(String($('w-in').value).replace(',','.'));if(!(x>40&&x<150)){toast('Entre ton poids en kg');return;}ST.weights[CUR]=Math.round(x*10)/10;save();toast('Poids enregistré');renderToday();};
 }
 function weightMeta(date){
@@ -808,23 +827,62 @@ const RT={
 };
 function startRoutine(k,date){const r=RT[k];startPlayer(r.build(),{title:r.title,end:r.end,onDone:()=>{ST.routines[date+'|'+k]=1;save();if(!SS)renderToday();}});}
 
-/* ---------- Lecteur plein écran ---------- */
-let ac=null;
-function beep(f=880,d=0.12,v=0.25){try{if(!ac)ac=new (window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume();const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=f;o.connect(g);g.connect(ac.destination);const t=ac.currentTime;g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(0.0001,t+d);o.start(t);o.stop(t+d+0.03);}catch(e){}}
+/* ---------- Son : bips forts, programmés à l'avance sur l'horloge audio ---------- */
+let ac=null,master=null,sched=[],keep=null;
+function audio(){try{if(!ac){ac=new (window.AudioContext||window.webkitAudioContext)();const c=ac.createDynamicsCompressor();c.threshold.value=-14;c.knee.value=6;c.ratio.value=12;c.attack.value=0.002;c.release.value=0.12;master=ac.createGain();master.gain.value=1.4;master.connect(c);c.connect(ac.destination);}
+  if(ac.state!=='running')ac.resume();}catch(e){ac=null;}return ac;}
+function tone(at,f,d,v,type){const a=audio();if(!a)return [];try{const o=a.createOscillator(),g=a.createGain();o.type=type||'square';o.frequency.value=f;o.connect(g);g.connect(master);
+  const t=Math.max(a.currentTime+0.005,at);g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(v,t+0.008);g.gain.setValueAtTime(v,t+Math.max(0.02,d-0.03));g.gain.exponentialRampToValueAtTime(0.0001,t+d);o.start(t);o.stop(t+d+0.02);return [{o,g}];}catch(e){return [];}}
+const SND={
+  tick:t=>tone(t,880,0.16,0.6),
+  go:t=>[...tone(t,1318,0.55,0.7),...tone(t,1975,0.55,0.3,'sine')],
+  rest:t=>[...tone(t,659,0.25,0.65),...tone(t+0.32,494,0.4,0.65)],
+  prep:t=>[...tone(t,988,0.11,0.5),...tone(t+0.16,988,0.11,0.5)],
+  end:t=>[...tone(t,988,0.18,0.65),...tone(t+0.22,1318,0.18,0.65),...tone(t+0.44,1760,0.6,0.7)],
+  min:t=>[...tone(t,1046,0.13,0.55),...tone(t+0.18,1046,0.13,0.55)]};
+function snd(n,at){const a=audio();if(!a)return [];return SND[n](at==null?a.currentTime+0.01:at);}
+function cancelSched(){for(const x of sched){try{x.g.disconnect();}catch(e){}try{x.o.stop(0);}catch(e){}}sched=[];}
+const startSnd=q=>q.kind==='rest'?'rest':(q.kind==='prep'?'prep':'go');
+/* Son quasi muet en boucle : garde l'appli « en lecture » quand l'écran se verrouille */
+function keepAlive(on){try{
+  if(on){if(!keep){const sr=8000,n=sr,b=new ArrayBuffer(44+n*2),v=new DataView(b),w=(o,x)=>{for(let i=0;i<x.length;i++)v.setUint8(o+i,x.charCodeAt(i));};
+      w(0,'RIFF');v.setUint32(4,36+n*2,true);w(8,'WAVE');w(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,sr,true);v.setUint32(28,sr*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);w(36,'data');v.setUint32(40,n*2,true);
+      for(let i=0;i<n;i++)v.setInt16(44+i*2,i%2?1:-1,true);
+      keep=new Audio(URL.createObjectURL(new Blob([b],{type:'audio/wav'})));keep.loop=true;}
+    keep.play().catch(()=>{});
+    if('mediaSession' in navigator){navigator.mediaSession.playbackState='playing';
+      try{navigator.mediaSession.setActionHandler('pause',()=>togglePause(true));navigator.mediaSession.setActionHandler('play',()=>togglePause(false));}catch(e){}}}
+  else{if(keep)keep.pause();if('mediaSession' in navigator)navigator.mediaSession.playbackState='none';}}catch(e){}}
+function msMeta(p){try{if('mediaSession' in navigator&&window.MediaMetadata)navigator.mediaSession.metadata=new MediaMetadata({title:(KIND[p.kind]||'')+' · '+(p.name||''),artist:p.label||(PL.opt.title||'Prépa Saint-Malo'),album:'Prépa Saint-Malo'});}catch(e){}}
 const buzz=p=>{try{navigator.vibrate&&navigator.vibrate(p);}catch(e){}};
 let wake=null;
 async function lockScreen(){try{if('wakeLock' in navigator)wake=await navigator.wakeLock.request('screen');}catch(e){}}
 function unlockScreen(){try{wake&&wake.release();}catch(e){}wake=null;}
-document.addEventListener('visibilitychange',()=>{if(PL.on&&document.visibilityState==='visible')lockScreen();});
-window.__PL=null;const PL={on:false,P:[],i:0,el:0,paused:false,last:0,fig:null,figA:null,lastBeep:null,opt:{}};
+
+/* ---------- Lecteur plein écran ---------- */
+window.__PL=null;const PL={on:false,P:[],i:0,el:0,base:0,paused:false,pauseAt:0,fig:null,figA:null,opt:{}};
 const KIND={prep:'Mets-toi en place',work:'À toi',rest:'Repos',emom:'EMOM',reps:'À toi',chrono:'Chrono'};
-function startPlayer(P,opt){window.__PL=PL;Object.assign(PL,{on:true,P,i:0,el:0,paused:false,last:performance.now(),figA:null,opt:opt||{}});
-  $('player').hidden=false;$('p-end').hidden=true;$('p-pause').textContent='⏸ Pause';beep(660,0.04,0.001);lockScreen();showPhase();}
+const nowS=()=>performance.now()/1000;
+/* Tous les bips à venir (compte à rebours 3-2-1, début de chaque phase, fin) sont programmés d'un coup :
+   ils sonnent à l'heure même si l'écran est éteint et que l'appli ne tourne plus. */
+function schedule(){cancelSched();if(!PL.on||PL.paused)return;const a=audio();if(!a)return;
+  const nP=nowS(),nA=a.currentTime,map=t=>nA+(t-nP);
+  const cd=(st,dur)=>{if(dur>=4)for(const k of [3,2,1]){const t=st+dur-k;if(t>nP+0.02)sched.push(...snd('tick',map(t)));}};
+  const p=PL.P[PL.i];if(!p||p.kind==='reps')return;
+  if(p.kind==='chrono'){for(let m=1;m<=120;m++){const t=PL.base+60*m;if(t>nP)sched.push(...snd('min',map(t)));}return;}
+  let t=PL.base;cd(t,p.dur);t+=p.dur;
+  for(let j=PL.i+1;j<PL.P.length;j++){const q=PL.P[j];if(t>nP-0.05)sched.push(...snd(startSnd(q),map(t)));
+    if(q.kind==='reps'||q.kind==='chrono')return;cd(t,q.dur);t+=q.dur;if(t-nP>5400)return;}
+  if(t>nP-0.05)sched.push(...snd('end',map(t)));}
+function startPlayer(P,opt){window.__PL=PL;audio();cancelSched();Object.assign(PL,{on:true,P,i:0,el:0,base:nowS(),paused:false,figA:null,opt:opt||{}});
+  $('player').hidden=false;$('p-end').hidden=true;$('p-pause').textContent='⏸ Pause';keepAlive(true);lockScreen();showPhase(false);}
 function setPFig(a,m,seq){const key=seq&&seq.length>1?seq.join(','):a;
   if(PL.figA!==key){$('p-fig').innerHTML='';$('p-seq').innerHTML='';PL.fig=seq&&seq.length>1?seqFigure($('p-fig'),seq,$('p-seq')):(A[a]?makeFigure($('p-fig'),a):null);PL.figA=key;}
   if(PL.fig)PL.fig.setMirror(!!m);}
 function nextName(i){for(let j=i+1;j<PL.P.length;j++){const p=PL.P[j];if(p.kind!=='rest'&&p.kind!=='prep')return 'Ensuite : '+(p.name||'').replace(/^./,c=>c.toUpperCase())+(p.label?' · '+p.label:'');}return 'Ensuite : c\'est fini';}
-function showPhase(){const p=PL.P[PL.i];if(!p){finishPlayer();return;}PL.el=0;PL.lastBeep=null;
+/* auto = la phase a changé toute seule (son déjà programmé) ; sinon c'est toi qui as touché un bouton */
+function showPhase(auto){const p=PL.P[PL.i];if(!p){finishPlayer(auto);return;}
+  if(!auto){PL.base=nowS();PL.el=0;}
   setPFig(p.anim,p.mirror,p.seq);
   $('p-kind').textContent=p.kind==='prep'&&p.label&&/^Change/.test(p.label)?'Change de côté':(KIND[p.kind]||'');
   $('p-kind').className='p-kind'+(p.kind==='rest'?' rest':'');
@@ -833,21 +891,47 @@ function showPhase(){const p=PL.P[PL.i];if(!p){finishPlayer();return;}PL.el=0;PL
   $('p-done').hidden=p.kind!=='reps';$('p-count').hidden=p.kind==='reps';
   $('p-skip').textContent=p.kind==='chrono'?'Terminer ✓':'Passer ⏭';
   $('p-next').textContent=p.kind==='chrono'?'':nextName(PL.i);
-  if(p.kind==='work'||p.kind==='emom'||p.kind==='reps'){beep(1175,0.18,0.3);buzz(120);}
-  if(p.kind==='rest'){beep(520,0.2,0.25);buzz([60,60,60]);}
-  upd();}
+  if(p.kind==='rest')buzz([90,70,90]);else if(p.kind!=='prep')buzz(160);
+  if(!auto){if(!PL.paused)snd(startSnd(p));schedule();}
+  msMeta(p);upd();}
 function upd(){const p=PL.P[PL.i];if(!p)return;
-  if(p.kind==='chrono')$('p-count').textContent=mmss(PL.el);else if(p.kind!=='reps')$('p-count').textContent=mmss(p.dur-PL.el);
+  if(p.kind==='chrono')$('p-count').textContent=mmss(PL.el);else if(p.kind!=='reps')$('p-count').textContent=mmss(Math.max(0,p.dur-PL.el));
   const frac=p.dur?Math.min(1,PL.el/p.dur):0;$('p-prog').style.width=((PL.i+frac)/PL.P.length*100).toFixed(1)+'%';}
-function nextPhase(){PL.i++;if(PL.i>=PL.P.length){finishPlayer();return;}showPhase();}
-function finishPlayer(){PL.on=false;unlockScreen();if(PL.opt.onDone)PL.opt.onDone();
-  $('p-end-h').textContent=PL.opt.end?'Bien joué':'Terminé';$('p-end-txt').textContent=PL.opt.end||'Tu peux cocher l\'étape.';$('p-end').hidden=false;beep(988,0.15);setTimeout(()=>beep(1319,0.25),180);buzz([120,80,120]);}
-function closePlayer(){PL.on=false;unlockScreen();$('player').hidden=true;if(SS)renderStep();else renderToday();}
+/* Avance d'après l'heure réelle : si l'écran a été éteint, l'appli se recale à la bonne phase */
+function tick(){if(!PL.on)return;let p=PL.P[PL.i];if(!p)return;
+  if(PL.paused||p.kind==='reps'){upd();return;}
+  const n=nowS();let moved=false;
+  if(p.kind!=='chrono'){while(p&&p.kind!=='reps'&&p.kind!=='chrono'&&n-PL.base>=p.dur){PL.base+=p.dur;PL.i++;p=PL.P[PL.i];moved=true;}}
+  if(!p){finishPlayer(true);return;}
+  PL.el=n-PL.base;if(moved)showPhase(true);else upd();}
+function nextPhase(){PL.i++;if(PL.i>=PL.P.length){finishPlayer(false);return;}showPhase(false);}
+function finishPlayer(auto){PL.on=false;if(!auto){cancelSched();snd('end');}else sched=[];unlockScreen();setTimeout(()=>{if(!PL.on)keepAlive(false);},2500);if(PL.opt.onDone)PL.opt.onDone();
+  $('p-prog').style.width='100%';
+  $('p-end-h').textContent=PL.opt.end?'Bien joué':'Terminé';$('p-end-txt').textContent=PL.opt.end||'Tu peux cocher l\'étape.';$('p-end').hidden=false;buzz([150,90,150,90,300]);}
+function closePlayer(){PL.on=false;cancelSched();keepAlive(false);unlockScreen();$('player').hidden=true;if(SS)renderStep();else renderToday();}
+function togglePause(force){if(!PL.on)return;const want=force===undefined?!PL.paused:force;if(want===PL.paused)return;
+  if(want){PL.paused=true;PL.pauseAt=nowS();PL.el=Math.min(PL.el,PL.pauseAt-PL.base);cancelSched();}
+  else{PL.paused=false;PL.base+=nowS()-PL.pauseAt;schedule();}
+  $('p-pause').textContent=PL.paused?'▶ Reprendre':'⏸ Pause';
+  if('mediaSession' in navigator)navigator.mediaSession.playbackState=PL.paused?'paused':'playing';}
+document.addEventListener('visibilitychange',()=>{if(PL.on&&document.visibilityState==='visible'){lockScreen();tick();if(PL.on&&!PL.paused)schedule();}});
+setInterval(tick,250);
+window.__snd=()=>({n:sched.length,st:ac?ac.state:'none',keep:!!(keep&&!keep.paused)});
 $('p-close').onclick=closePlayer;$('p-end-close').onclick=closePlayer;
-$('p-skip').onclick=()=>{const p=PL.P[PL.i];if(p&&p.kind==='chrono'){finishPlayer();return;}nextPhase();};
-$('p-prev').onclick=()=>{let j=PL.i-1;while(j>0&&(PL.P[j].kind==='rest'||PL.P[j].kind==='prep'))j--;PL.i=Math.max(0,j);if(PL.i>0&&PL.P[PL.i-1].kind==='prep')PL.i--;showPhase();};
-$('p-pause').onclick=()=>{PL.paused=!PL.paused;$('p-pause').textContent=PL.paused?'▶ Reprendre':'⏸ Pause';};
-$('p-done').onclick=()=>{beep(880,0.1);nextPhase();};
+$('p-snd').onclick=()=>{snd('go');toast('Pas de son ? Monte le volume des médias');};
+$('p-skip').onclick=()=>{const p=PL.P[PL.i];if(p&&p.kind==='chrono'){finishPlayer(false);return;}nextPhase();};
+$('p-prev').onclick=()=>{let j=PL.i-1;while(j>0&&(PL.P[j].kind==='rest'||PL.P[j].kind==='prep'))j--;PL.i=Math.max(0,j);if(PL.i>0&&PL.P[PL.i-1].kind==='prep')PL.i--;showPhase(false);};
+$('p-pause').onclick=()=>togglePause();
+$('p-done').onclick=()=>nextPhase();
+
+/* ---------- Minuteur libre ---------- */
+function parseDur(x){x=String(x||'').trim().replace(/\s/g,'');let m=x.match(/^(\d+)[:'’h](\d{1,2})?"?$/);if(m)return (+m[1])*60+(+(m[2]||0));m=x.match(/^(\d+)"?$/);return m?+m[1]:NaN;}
+function fmtDur(s){return s>=60?Math.floor(s/60)+':'+String(s%60).padStart(2,'0'):String(s);}
+function freeTimer(w,r,n){const P=[];n=Math.max(1,Math.min(99,n|0));
+  if(w>0)P.push({kind:'prep',dur:10,name:'Minuteur',label:''});
+  for(let i=1;i<=n;i++){if(w>0)P.push({kind:'work',dur:w,name:'Travail',anim:'shadow',label:n>1?'Tour '+i+'/'+n:''});
+    if(r>0&&(i<n||w<=0))P.push({kind:'rest',dur:r,name:'Récupère',label:n>1&&w<=0?'Repos '+i+'/'+n:''});}
+  startPlayer(P,{title:'Minuteur',end:w>0?(n+' tour'+(n>1?'s':'')+' terminé'+(n>1?'s':'')+'.'):'Repos terminé, c\'est reparti.'});}
 
 /* ---------- Vue Programme ---------- */
 function renderProg(){live=[];const v=$('v-prog');const t=today();let h='<div class="sec-t" style="margin-top:4px">Le camp, semaine par semaine</div>';
@@ -913,11 +997,7 @@ jchip();show('today');
 const t0=performance.now();
 function frame(now){const t=(now-t0)/1000;
   if(!PL.on||$('player').hidden){for(const f of live)if(f.svg.isConnected)f.render(t+(f.offset||0));}
-  if(PL.on){if(PL.fig)PL.fig.render(t);const dt=(now-PL.last)/1000;PL.last=now;const p=PL.P[PL.i];
-    if(p&&!PL.paused&&p.kind!=='reps'){PL.el+=dt;
-      if(p.kind!=='chrono'){const left=p.dur-PL.el,sec=Math.ceil(left);if(sec<=3&&sec>=1&&PL.lastBeep!==sec){PL.lastBeep=sec;beep(740,0.09,0.22);}
-        if(p.kind==='emom'&&PL.el<0.05){}
-        if(left<=0)nextPhase();else upd();}else upd();}}
+  if(PL.on){if(PL.fig)PL.fig.render(t);tick();}
   requestAnimationFrame(frame);}
 requestAnimationFrame(frame);
 if('serviceWorker' in navigator){try{navigator.serviceWorker.register('sw.js').catch(()=>{});}catch(e){}}
