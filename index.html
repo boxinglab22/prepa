@@ -653,7 +653,7 @@ function renderToday(){
    <button class="chip" data-mt="0,60,1">Repos 1'</button><button class="chip" data-mt="0,90,1">Repos 1'30</button><button class="chip" data-mt="0,120,1">Repos 2'</button></div>
    <div class="mt-row"><label>Travail<input id="mt-w" inputmode="decimal" value="${mt.w}" aria-label="Travail, en minutes:secondes"></label><label>Repos<input id="mt-r" inputmode="decimal" value="${mt.r}" aria-label="Repos, en minutes:secondes"></label><label>Tours<input id="mt-n" inputmode="numeric" value="${mt.n}" aria-label="Nombre de tours"></label></div>
    <div class="mt-row"><button class="btn small" id="mt-go">▶ Lancer</button><button class="chip" id="mt-test">🔊 Tester le son</button></div>
-   <div class="mt-tip">Écris 3:00 pour 3 minutes, 45 pour 45 secondes. Bips : 3-2-1 avant chaque changement, long bip pour repartir, deux bips graves pour le repos. Le son passe par le volume des médias.</div></div>`;
+   <div class="mt-tip">Écris 3:00 pour 3 minutes, 45 pour 45 secondes. Bips : 3 petits bips 10 s avant chaque changement, puis 3-2-1. Bip aigu qui monte : c'est parti. Bip grave qui descend : stop, tu récupères. Garde l'écran allumé (l'appli l'empêche de s'éteindre) et monte le volume des médias.</div></div>`;
   // Poids
   const wv=ST.weights[CUR];const pes=[0,2,4].includes(d);
   h+=`<div class="sec-t">Poids du matin</div><div class="card"><div class="weight"><input id="w-in" type="number" inputmode="decimal" step="0.1" min="60" max="110" placeholder="kg" value="${wv??''}" aria-label="Poids en kg"><button class="btn small" id="w-save">Enregistrer</button></div><div class="wmeta">${pes?'Jour de pesée : au réveil, après les toilettes, avant de manger.':'Pesée facultative aujourd\'hui (lundi, mercredi, vendredi).'}<br>${weightMeta(CUR)}</div></div>`;
@@ -665,7 +665,7 @@ function renderToday(){
   v.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>openSess(CUR,+b.dataset.open));
   v.querySelectorAll('[data-rout]').forEach(b=>b.onclick=()=>startRoutine(b.dataset.rout,CUR));
   v.querySelectorAll('[data-mt]').forEach(b=>b.onclick=()=>{const [w,r,n]=b.dataset.mt.split(',').map(Number);freeTimer(w,r,n);});
-  $('mt-test').onclick=()=>{snd('go');toast('Pas de son ? Monte le volume des médias');};
+  $('mt-test').onclick=()=>{const a=audio();snd('go');if(a){snd('stop',a.currentTime+1.3);}toast('Pas de son ? Monte le volume des médias');};
   $('mt-go').onclick=()=>{const w=parseDur($('mt-w').value),r=parseDur($('mt-r').value),n=parseInt($('mt-n').value,10);
     if(!(w>=0)||!(r>=0)||!(w>0||r>0)){toast('Écris par exemple 3:00 ou 45');return;}
     ST.mt={w:$('mt-w').value.trim(),r:$('mt-r').value.trim(),n:n>0?n:1};save();freeTimer(w,r,n>0?n:1);};
@@ -834,15 +834,23 @@ function audio(){try{if(!ac){ac=new (window.AudioContext||window.webkitAudioCont
 function tone(at,f,d,v,type){const a=audio();if(!a)return [];try{const o=a.createOscillator(),g=a.createGain();o.type=type||'square';o.frequency.value=f;o.connect(g);g.connect(master);
   const t=Math.max(a.currentTime+0.005,at);g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(v,t+0.008);g.gain.setValueAtTime(v,t+Math.max(0.02,d-0.03));g.gain.exponentialRampToValueAtTime(0.0001,t+d);o.start(t);o.stop(t+d+0.02);return [{o,g}];}catch(e){return [];}}
 const SND={
-  tick:t=>tone(t,880,0.16,0.6),
-  go:t=>[...tone(t,1318,0.55,0.7),...tone(t,1975,0.55,0.3,'sine')],
-  rest:t=>[...tone(t,659,0.25,0.65),...tone(t+0.32,494,0.4,0.65)],
+  /* compte à rebours avant un départ : aigu ; avant un arrêt : grave */
+  hi:t=>tone(t,1046,0.16,0.6),
+  lo:t=>tone(t,587,0.18,0.65),
+  /* départ : long bip aigu qui monte */
+  go:t=>[...tone(t,1318,0.25,0.7),...tone(t+0.25,1760,0.5,0.7),...tone(t+0.25,2637,0.5,0.2,'sine')],
+  /* arrêt : long bip grave qui descend */
+  stop:t=>[...tone(t,659,0.3,0.75),...tone(t+0.3,392,0.7,0.8),...tone(t+0.3,196,0.7,0.3,'sine')],
+  /* attention, 10 secondes : trois petits bips */
+  warn:t=>[...tone(t,784,0.09,0.6),...tone(t+0.14,784,0.09,0.6),...tone(t+0.28,784,0.09,0.6)],
   prep:t=>[...tone(t,988,0.11,0.5),...tone(t+0.16,988,0.11,0.5)],
-  end:t=>[...tone(t,988,0.18,0.65),...tone(t+0.22,1318,0.18,0.65),...tone(t+0.44,1760,0.6,0.7)],
+  end:t=>[...tone(t,988,0.18,0.65),...tone(t+0.22,1318,0.18,0.65),...tone(t+0.44,1760,0.7,0.75)],
   min:t=>[...tone(t,1046,0.13,0.55),...tone(t+0.18,1046,0.13,0.55)]};
-function snd(n,at){const a=audio();if(!a)return [];return SND[n](at==null?a.currentTime+0.01:at);}
+window.__sndLog=[];
+function snd(n,at){const a=audio();if(!a)return [];const t=at==null?a.currentTime+0.01:at;try{window.__sndLog.push([n,+(t-a.currentTime).toFixed(2)]);if(window.__sndLog.length>400)window.__sndLog.shift();}catch(e){}return SND[n](t);}
 function cancelSched(){for(const x of sched){try{x.g.disconnect();}catch(e){}try{x.o.stop(0);}catch(e){}}sched=[];}
-const startSnd=q=>q.kind==='rest'?'rest':(q.kind==='prep'?'prep':'go');
+const EFF=q=>q&&(q.kind==='work'||q.kind==='emom'||q.kind==='reps');
+const startSnd=(q,prev)=>EFF(q)?'go':(q.kind==='rest'?'stop':(EFF(prev)?'stop':'prep'));
 /* Son quasi muet en boucle : garde l'appli « en lecture » quand l'écran se verrouille */
 function keepAlive(on){try{
   if(on){if(!keep){const sr=8000,n=sr,b=new ArrayBuffer(44+n*2),v=new DataView(b),w=(o,x)=>{for(let i=0;i<x.length;i++)v.setUint8(o+i,x.charCodeAt(i));};
@@ -867,12 +875,15 @@ const nowS=()=>performance.now()/1000;
    ils sonnent à l'heure même si l'écran est éteint et que l'appli ne tourne plus. */
 function schedule(){cancelSched();if(!PL.on||PL.paused)return;const a=audio();if(!a)return;
   const nP=nowS(),nA=a.currentTime,map=t=>nA+(t-nP);
-  const cd=(st,dur)=>{if(dur>=4)for(const k of [3,2,1]){const t=st+dur-k;if(t>nP+0.02)sched.push(...snd('tick',map(t)));}};
+  /* avant la fin de chaque phase : « attention » à 10 s (phases de 20 s et plus), puis 3-2-1 aigu si tu repars, grave si tu t'arrêtes */
+  const cd=(st,dur,nx)=>{const go=EFF(nx);
+    if(dur>=20){const t=st+dur-10;if(t>nP+0.02)sched.push(...snd('warn',map(t)));}
+    if(dur>=4)for(const k of [3,2,1]){const t=st+dur-k;if(t>nP+0.02)sched.push(...snd(go?'hi':'lo',map(t)));}};
   const p=PL.P[PL.i];if(!p||p.kind==='reps')return;
   if(p.kind==='chrono'){for(let m=1;m<=120;m++){const t=PL.base+60*m;if(t>nP)sched.push(...snd('min',map(t)));}return;}
-  let t=PL.base;cd(t,p.dur);t+=p.dur;
-  for(let j=PL.i+1;j<PL.P.length;j++){const q=PL.P[j];if(t>nP-0.05)sched.push(...snd(startSnd(q),map(t)));
-    if(q.kind==='reps'||q.kind==='chrono')return;cd(t,q.dur);t+=q.dur;if(t-nP>5400)return;}
+  let t=PL.base;cd(t,p.dur,PL.P[PL.i+1]);t+=p.dur;
+  for(let j=PL.i+1;j<PL.P.length;j++){const q=PL.P[j];if(t>nP-0.05)sched.push(...snd(startSnd(q,PL.P[j-1]),map(t)));
+    if(q.kind==='reps'||q.kind==='chrono')return;cd(t,q.dur,PL.P[j+1]);t+=q.dur;if(t-nP>5400)return;}
   if(t>nP-0.05)sched.push(...snd('end',map(t)));}
 function startPlayer(P,opt){window.__PL=PL;audio();cancelSched();Object.assign(PL,{on:true,P,i:0,el:0,base:nowS(),paused:false,figA:null,opt:opt||{}});
   $('player').hidden=false;$('p-end').hidden=true;$('p-pause').textContent='⏸ Pause';keepAlive(true);lockScreen();showPhase(false);}
@@ -892,7 +903,7 @@ function showPhase(auto){const p=PL.P[PL.i];if(!p){finishPlayer(auto);return;}
   $('p-skip').textContent=p.kind==='chrono'?'Terminer ✓':'Passer ⏭';
   $('p-next').textContent=p.kind==='chrono'?'':nextName(PL.i);
   if(p.kind==='rest')buzz([90,70,90]);else if(p.kind!=='prep')buzz(160);
-  if(!auto){if(!PL.paused)snd(startSnd(p));schedule();}
+  if(!auto){if(!PL.paused)snd(startSnd(p,PL.i>0?PL.P[PL.i-1]:null));schedule();}
   msMeta(p);upd();}
 function upd(){const p=PL.P[PL.i];if(!p)return;
   if(p.kind==='chrono')$('p-count').textContent=mmss(PL.el);else if(p.kind!=='reps')$('p-count').textContent=mmss(Math.max(0,p.dur-PL.el));
@@ -918,7 +929,7 @@ document.addEventListener('visibilitychange',()=>{if(PL.on&&document.visibilityS
 setInterval(tick,250);
 window.__snd=()=>({n:sched.length,st:ac?ac.state:'none',keep:!!(keep&&!keep.paused)});
 $('p-close').onclick=closePlayer;$('p-end-close').onclick=closePlayer;
-$('p-snd').onclick=()=>{snd('go');toast('Pas de son ? Monte le volume des médias');};
+$('p-snd').onclick=()=>{const a=audio();snd('go');if(a){snd('stop',a.currentTime+1.3);}toast('Pas de son ? Monte le volume des médias');};
 $('p-skip').onclick=()=>{const p=PL.P[PL.i];if(p&&p.kind==='chrono'){finishPlayer(false);return;}nextPhase();};
 $('p-prev').onclick=()=>{let j=PL.i-1;while(j>0&&(PL.P[j].kind==='rest'||PL.P[j].kind==='prep'))j--;PL.i=Math.max(0,j);if(PL.i>0&&PL.P[PL.i-1].kind==='prep')PL.i--;showPhase(false);};
 $('p-pause').onclick=()=>togglePause();
