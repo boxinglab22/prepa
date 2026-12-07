@@ -1218,7 +1218,7 @@ function drawChart(svg,ks){const draw=()=>{const W=svg.clientWidth||320,H=svg.cl
 
 /* ---------- Vue Règles ---------- */
 function renderRegles(){live=[];const v=$('v-regles');const g=DATA.glob;
-  let h=`<div class="sec-t" style="margin-top:4px">Les règles à connaître</div><div class="card"><ul class="rules">${g.regles.map(r=>'<li>'+md(r)+'</li>').join('')}</ul></div>`;
+  let h=`<div style="font-size:12px;opacity:.6;margin:2px 0 6px">Version du 7 décembre, 22 h 19</div><div class="sec-t" style="margin-top:4px">Les règles à connaître</div><div class="card"><ul class="rules">${g.regles.map(r=>'<li>'+md(r)+'</li>').join('')}</ul></div>`;
   const rows=g.semaine.filter(l=>l.startsWith('|')).map(l=>l.split('|').slice(1,-1).map(c=>c.trim()));
   if(rows.length)h+=`<div class="sec-t">Ta semaine type</div><div class="card"><table><thead><tr>${rows[0].map(c=>'<th>'+esc(c)+'</th>').join('')}</tr></thead><tbody>${rows.slice(1).map(r=>'<tr>'+r.map(c=>'<td>'+md(c)+'</td>').join('')+'</tr>').join('')}</tbody></table></div>`;
   {const ps=g.semaine.filter(l=>!l.startsWith('|'));if(ps.length)h+=`<div class="card note" style="margin-top:8px">${ps.map(p=>'<p>'+md(p)+'</p>').join('')}</div>`;}
@@ -1241,7 +1241,7 @@ function frame(now){const t=(now-t0)/1000;
   if(PL.on){if(PL.fig)PL.fig.render(t);tick();}
   requestAnimationFrame(frame);}
 requestAnimationFrame(frame);
-if('serviceWorker' in navigator){try{navigator.serviceWorker.register('sw.js').catch(()=>{});}catch(e){}}
+if('serviceWorker' in navigator){try{const had=!!navigator.serviceWorker.controller;let shown=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(!had||shown)return;shown=true;const b=document.createElement('button');b.textContent='Nouvelle version de ta prépa : touche ici pour l\'afficher';b.style.cssText='position:fixed;left:12px;right:12px;bottom:84px;z-index:99;padding:14px;border:0;border-radius:14px;background:#e5262d;color:#fff;font:600 15px system-ui';b.onclick=()=>location.reload();document.body.appendChild(b);});navigator.serviceWorker.register('sw.js').then(r=>{document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')r.update().catch(()=>{});});}).catch(()=>{});}catch(e){}}
 }
 </script>
 </body>
